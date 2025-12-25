@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { io } from 'socket.io-client';
+// Note: We're not importing socket.io-client here anymore
+// Socket is now managed by SocketContext
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -10,9 +11,6 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
-
-// Socket.io instance
-let socket = null;
 
 // Add request interceptor for authentication
 api.interceptors.request.use(
@@ -30,7 +28,10 @@ api.interceptors.request.use(
 
 // Add response interceptor for error handling
 api.interceptors.response.use(
-  (response) => response.data, // Yeh line change karo - directly data return karo
+  (response) => {
+    // Return the data directly
+    return response.data;
+  },
   (error) => {
     if (error.response?.status === 401) {
       // Clear local storage and redirect to login
@@ -77,10 +78,6 @@ export const authAPI = {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('village');
-    if (socket) {
-      socket.disconnect();
-      socket = null;
-    }
     return response;
   }
 };
@@ -194,41 +191,6 @@ export const villageAPI = {
   getSarpanchPerformance: async () => {
     const response = await api.get('/village/performance');
     return response;
-  }
-};
-
-// Socket.io functions
-export const initSocket = (token) => {
-  if (!socket) {
-    const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
-    
-    socket = io(SOCKET_URL, {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-    });
-
-    socket.on('connect', () => {
-      console.log('✅ Socket connected:', socket.id);
-    });
-
-    socket.on('connect_error', (error) => {
-      console.error('❌ Socket connection error:', error.message);
-    });
-  }
-  return socket;
-};
-
-export const getSocket = () => socket;
-
-export const joinVillageRoom = (villageId) => {
-  if (socket) {
-    socket.emit('join-village', villageId);
-  }
-};
-
-export const joinWorkRoom = (workId) => {
-  if (socket) {
-    socket.emit('join-work', workId);
   }
 };
 
